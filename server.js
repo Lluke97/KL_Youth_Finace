@@ -479,6 +479,36 @@ if (process.env.FULL_VALIDATION_20261120 === '1') {
   }
 }
 
+// "빠진/지워진 내역 복구" 버튼을 눌렀더니 금액이 더블로 잡혔다는 제보가
+// 들어와서, 원인을 찾기 전에 먼저 실제 운영 데이터를 눈으로 확인하기 위한
+// 읽기 전용 일회성 진단. 아무것도 바꾸지 않음. DIAG_CAFE_DUP_20261128=1일
+// 때만 실행 — 확인 후 바로 끌 것.
+if (process.env.DIAG_CAFE_DUP_20261128 === '1') {
+  const txns = db.getTransactions();
+  const cafeIncome = txns
+    .filter((t) => t.source === 'cafe' && t.type === 'income')
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  console.log(`[diag] source=cafe 수입 거래 총 ${cafeIncome.length}건, 최근 생성순 상위 40건:`);
+  cafeIncome.slice(0, 40).forEach((t) => {
+    console.log(`[diag]   ${t.id} | ext=${t.externalId} | ${t.date} | ${t.channel} | ${t.item} | ${t.amount} | created=${t.createdAt}`);
+  });
+  // date+channel+item(=externalId를 만들 때 쓰는 키)이 같은데 externalId가
+  // 서로 다른(=같은 내용이 두 개의 다른 행으로 들어간) 경우를 찾는다.
+  const byKey = new Map();
+  cafeIncome.forEach((t) => {
+    const key = t.date + '|' + t.channel + '|' + t.item;
+    if (!byKey.has(key)) byKey.set(key, []);
+    byKey.get(key).push(t);
+  });
+  console.log('[diag] 같은 날짜/채널/품목인데 externalId가 다른(중복 의심) 그룹:');
+  byKey.forEach((list, key) => {
+    const uniqExt = new Set(list.map((t) => t.externalId));
+    if (uniqExt.size > 1) {
+      console.log(`[diag]   ${key}: ${list.length}건, externalId ${uniqExt.size}종 — ` + list.map((t) => `${t.id}(ext=${t.externalId},amt=${t.amount},created=${t.createdAt})`).join(' / '));
+    }
+  });
+}
+
 // ---------------- Site-wide passcode gate (sensitive financial data) ----------------
 app.use(maybeRequireSiteAccess);
 
