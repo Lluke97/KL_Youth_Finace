@@ -1525,4 +1525,36 @@ app.listen(PORT, () => {
   console.log(`[youth-budget] listening on http://localhost:${PORT}`);
   console.log(`[youth-budget] dashboard: http://localhost:${PORT}/`);
   console.log(`[youth-budget] admin:     http://localhost:${PORT}/admin  (user: ${ADMIN_USER})`);
+
+  // 일회성 복구: "빠진/지워진 내역 복구"(fullRescan)를 누르면 카페 수입
+  // 거래의 createdAt이 전부 "지금"으로 다시 찍혀서, 이미 예전 정산
+  // baseline에 녹아든 과거 거래들까지 baseline 이후 거래처럼 보여 금액이
+  // 중복(더블)으로 잡히는 버그가 있었다(lib/cafeSync.js 수정 참고). 이
+  // 블록은 그 버그로 생긴 "지금 시각"으로 잘못 찍힌 기존 데이터를, 방금
+  // 고친 코드로 fullRescan을 한 번 더 실행해서 모든 카페 수입 거래의
+  // createdAt을 실제 주문 시각으로 다시 바로잡는다(수정된 코드는 멱등이므로
+  // 몇 번을 다시 돌려도 금액 자체는 바뀌지 않음 — 시각만 교정됨).
+  // FIX_DOUBLECOUNT_20261128=1일 때 딱 한 번만 실행하고 끝.
+  if (process.env.FIX_DOUBLECOUNT_20261128 === '1') {
+    (async () => {
+      try {
+        const youthBefore = computeAccountBreakdown('youth').current;
+        const cafeBefore = computeAccountBreakdown('cafe').current;
+        console.log('[fix] 복구 실행 전 청년부:', JSON.stringify(youthBefore));
+        console.log('[fix] 복구 실행 전 카페:', JSON.stringify(cafeBefore));
+
+        const result = await performCafeSync({ fullRescan: true });
+        console.log('[fix] fullRescan 재실행 완료:', JSON.stringify({ added: result && result.added, needsReview: result && result.needsReview }));
+
+        const youthAfter = computeAccountBreakdown('youth').current;
+        const cafeAfter = computeAccountBreakdown('cafe').current;
+        console.log('[fix] 복구 실행 후 청년부:', JSON.stringify(youthAfter));
+        console.log('[fix] 복구 실행 후 카페:', JSON.stringify(cafeAfter));
+        console.log(`[fix] 청년부 total 변화: ${youthBefore.total} -> ${youthAfter.total} (차이 ${Math.round((youthAfter.total - youthBefore.total) * 100) / 100})`);
+        console.log(`[fix] 카페 total 변화: ${cafeBefore.total} -> ${cafeAfter.total} (차이 ${Math.round((cafeAfter.total - cafeBefore.total) * 100) / 100})`);
+      } catch (e) {
+        console.error('[fix] 더블카운트 복구 실행 중 오류:', e.message);
+      }
+    })();
+  }
 });
