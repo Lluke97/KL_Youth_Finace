@@ -509,6 +509,41 @@ if (process.env.DIAG_CAFE_DUP_20261128 === '1') {
   });
 }
 
+// TnG가 Luke의 실사(RM865.81)와 안 맞아서(fix 이후 RM183.80로 나옴) 추가로
+// 판 원인 확인용 진단. settlement 히스토리 전체와, 현재 baseline 이후의
+// 카페 거래를 채널별로 전부 나열해서 어디서 숫자가 빠졌는지/겹쳤는지
+// 정확히 추적한다. 읽기 전용. DIAG_CAFE_SETTLE_20261128=1일 때만 실행.
+if (process.env.DIAG_CAFE_SETTLE_20261128 === '1') {
+  const allSettlements = db.getSettlements()
+    .filter((s) => (s.account || (s.id && s.id.includes('cafe')) || true))
+    .sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
+  console.log(`[diag2] 전체 정산(settlement) ${allSettlements.length}건:`);
+  allSettlements.forEach((s) => {
+    console.log(`[diag2]   ${s.id} | acct=${s.account} | src=${s.source} | date=${s.date} | created=${s.createdAt} | cash=${s.cash} tng=${s.tng} bank=${s.bank} total=${s.total} | +cash=${s.cashIncrease} +tng=${s.tngIncrease} +bank=${s.bankIncrease} | ext=${s.externalId} | memo=${s.memo}`);
+  });
+
+  const cafeSettlements = db.getSettlements()
+    .filter((s) => s.source !== 'auto' && settlementAccount(s) === 'cafe')
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const baseline = cafeSettlements[0] || null;
+  console.log('[diag2] 카페 계좌 현재 baseline:', baseline ? JSON.stringify({ id: baseline.id, created: baseline.createdAt, cash: baseline.cash, tng: baseline.tng, bank: baseline.bank }) : 'none');
+
+  const allTxns = db.getTransactions().filter((t) => txnAccount(t) === 'cafe');
+  const postBaseline = baseline ? allTxns.filter((t) => t.createdAt > baseline.createdAt) : allTxns;
+  console.log(`[diag2] baseline 이후(또는 baseline 없으면 전체) 카페 거래 ${postBaseline.length}건:`);
+  const sums = { cash: 0, tng: 0, bank: 0 };
+  postBaseline
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .forEach((t) => {
+      const signed = t.type === 'income' ? t.amount : -t.amount;
+      if (t.channel === 'cash') sums.cash += signed;
+      else if (t.channel === 'tng') sums.tng += signed;
+      else if (t.channel === 'bank') sums.bank += signed;
+      console.log(`[diag2]   ${t.id} | ${t.type} | ${t.channel} | ${t.date} | ${t.item || t.category} | ${t.amount} | src=${t.source} | ext=${t.externalId} | created=${t.createdAt}`);
+    });
+  console.log('[diag2] baseline 이후 채널별 합계:', JSON.stringify(sums));
+}
+
 // ---------------- Site-wide passcode gate (sensitive financial data) ----------------
 app.use(maybeRequireSiteAccess);
 
