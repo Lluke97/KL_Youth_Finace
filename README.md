@@ -1,7 +1,8 @@
-# youth-budget — 청년부 예산 대시보드
+# youth-budget — 소규모 모임 예산 대시보드 (비공개 프로젝트)
 
-청년부 카페 수입/지출(jusumcafe.up.railway.app), 회비, 기타 수동 입력을 한 곳에 모아
-현재 잔액과 추이를 보여주는 대시보드. cafe-pos와 같은 패턴(Express + JSON 파일 DB,
+카페 운영 POS와 연동되는 수입/지출, 회비, 기타 수동 입력을 한 곳에 모아 현재
+잔액과 추이를 보여주는 대시보드. 실제 운영 중인 개인/소모임 재정 관리 도구이며
+외부 공개를 의도하지 않았습니다. cafe-pos와 같은 패턴(Express + JSON 파일 DB,
 Railway 볼륨)으로 만들어졌습니다.
 
 ## 구조
@@ -26,7 +27,7 @@ Railway 볼륨)으로 만들어졌습니다.
 | `ADMIN_USER`, `ADMIN_PASS` | 관리자 페이지(`/admin`) 로그인 |
 | `ADMIN_USER2`, `ADMIN_PASS2` | (선택) 보조 관리자 계정 |
 | `REQUIRE_ADMIN_AUTH` | `false`로 설정하면 `/admin`과 관리자 API 전부 로그인 없이 열림 (기본값: 로그인 필요) |
-| `CAFE_BASE_URL` | 기본값 `https://jusumcafe.up.railway.app` |
+| `CAFE_BASE_URL` | 연동할 cafe-pos 배포 주소 |
 | `CAFE_ADMIN_USER`, `CAFE_ADMIN_PASS` | cafe-pos 쪽 `ADMIN_USER`/`ADMIN_PASS`와 동일한 값 |
 | `SETTLEMENT_WEBHOOK_SECRET` | cafe-pos가 정산 내용을 보낼 때 쓰는 공유 비밀값 (cafe-pos의 같은 변수와 일치해야 함) |
 | `GOOGLE_SHEET_ID` | (선택) 내보낼 구글 시트 ID |
